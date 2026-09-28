@@ -1,5 +1,21 @@
 vim.g.mapleader = " "
 
+vim.keymap.set("n", "<C-g>q", function()
+  require("heyday.chat").toggle()
+end, { desc = "Toggle HDT AI chat" })
+
+vim.keymap.set("x", "<C-g>q", function()
+  require("heyday.chat").open_selection()
+end, { desc = "Chat about selected code" })
+
+vim.api.nvim_create_user_command("HdtChatModel", function()
+  require("heyday.chat").select_model()
+end, { desc = "Choose a model from the live HDT AI catalog" })
+
+vim.api.nvim_create_user_command("HdtChatClear", function()
+  require("heyday.chat").clear()
+end, { desc = "Clear HDT AI chat and conversation context" })
+
 -- Clear highlights on search when pressing <Esc> in normal mode
 vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>")
 

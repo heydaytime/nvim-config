@@ -34,7 +34,7 @@ return {
         },
       },
       filters = {
-        custom = { ".DS_Store", "lazy-lock.json", "*.uid" },
+        custom = { ".DS_Store", "lazy-lock.json", "*.uid", "node_modules" },
       },
       git = {
         ignore = false,

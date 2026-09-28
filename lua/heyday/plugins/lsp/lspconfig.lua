@@ -31,19 +31,26 @@ return {
       },
     })
 
-    -- Configure clangd for ESP project only
-    if vim.loop.cwd() == "/Users/mihirbelose/esp/blink-led" then
-      vim.lsp.config("clangd", {
-        capabilities = capabilities,
-        on_attach = on_attach,
-        cmd = {
-          "clangd",
-          "--query-driver=/Users/mihirbelose/.espressif/tools/xtensa-esp-elf/esp-14.2.0_20241119/xtensa-esp-elf/bin/xtensa-esp32-elf-gcc",
-        },
-        root_markers = { "compile_commands.json", ".git" },
-      })
-      vim.lsp.enable("clangd")
-    end
+    vim.lsp.config("clangd", {
+      capabilities = capabilities,
+      on_attach = on_attach,
+      filetypes = { "c", "cpp", "objc", "objcpp", "cuda" },
+      root_markers = {
+        ".clangd",
+        ".clang-tidy",
+        ".clang-format",
+        "compile_commands.json",
+        "compile_flags.txt",
+        ".git",
+      },
+    })
+
+    vim.api.nvim_create_autocmd("FileType", {
+      pattern = { "c", "cpp", "objc", "objcpp", "cuda" },
+      callback = function()
+        vim.lsp.enable("clangd")
+      end,
+    })
 
     vim.lsp.config("marksman", {
       capabilities = capabilities,
@@ -174,6 +181,31 @@ return {
       pattern = "cs",
       callback = function()
         vim.lsp.enable("omnisharp")
+      end,
+    })
+
+    -- ESLint LSP with flat config support (eslint.config.js)
+    vim.lsp.config("eslint", {
+      capabilities = capabilities,
+      on_attach = on_attach,
+      filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact", "vue", "svelte", "astro" },
+      root_markers = { "eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", ".eslintrc.js", ".eslintrc.cjs", ".eslintrc.json", ".eslintrc", "package.json", ".git" },
+      cmd = { "vscode-eslint-language-server", "--stdio" },
+      settings = {
+        -- Enable the new flat config format
+        experimental = {
+          useFlatConfig = true,
+        },
+        eslint = {
+          useFlatConfig = true,
+        },
+      },
+    })
+
+    vim.api.nvim_create_autocmd("FileType", {
+      pattern = { "javascript", "javascriptreact", "typescript", "typescriptreact", "vue", "svelte", "astro" },
+      callback = function()
+        vim.lsp.enable("eslint")
       end,
     })
 
