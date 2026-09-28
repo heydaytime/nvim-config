@@ -25,8 +25,7 @@ local function update_input_header()
   end
   local title = "Ask about your code"
   if state.selection then
-    title = string.format("Ask about %s:%d-%d", state.selection.name,
-      state.selection.first, state.selection.last)
+    title = string.format("Ask about %s:%d-%d", state.selection.name, state.selection.first, state.selection.last)
   end
   vim.wo[state.input_win].winbar = " " .. title:gsub("%%", "%%%%") .. " "
 end
@@ -153,30 +152,43 @@ end
 
 local function hdt_request(messages, request_model, callback)
   with_hdt_host(function(base_url, host_error)
-      if host_error then
-        callback(nil, host_error)
-        return
-      end
-      local key = vim.trim(vim.fn.system("uuidgen"))
-      local body = vim.json.encode({ model = request_model, messages = messages })
-      vim.system({
-        "curl", "--silent", "--show-error", "--fail-with-body", "--max-time", "120",
-        "--header", "Content-Type: application/json",
-        "--header", "Idempotency-Key: " .. key,
-        "--data-binary", "@-", base_url .. "/v1/chat/completions",
-      }, { text = true, stdin = body }, function(result)
-        vim.schedule(function()
-          local ok, response = pcall(vim.json.decode, result.stdout or "")
-          local answer = ok and response and response.choices and response.choices[1]
-            and response.choices[1].message and response.choices[1].message.content
-          if result.code == 0 and type(answer) == "string" and answer ~= "" then
-            callback(answer)
-          else
-            local issue = ok and response and response.error and response.error.message
-            callback(nil, issue or vim.trim(result.stderr or "HDT AI returned no answer"))
-          end
-        end)
+    if host_error then
+      callback(nil, host_error)
+      return
+    end
+    local key = vim.trim(vim.fn.system("uuidgen"))
+    local body = vim.json.encode({ model = request_model, messages = messages })
+    vim.system({
+      "curl",
+      "--silent",
+      "--show-error",
+      "--fail-with-body",
+      "--max-time",
+      "120",
+      "--header",
+      "Content-Type: application/json",
+      "--header",
+      "Idempotency-Key: " .. key,
+      "--data-binary",
+      "@-",
+      base_url .. "/v1/chat/completions",
+    }, { text = true, stdin = body }, function(result)
+      vim.schedule(function()
+        local ok, response = pcall(vim.json.decode, result.stdout or "")
+        local answer = ok
+          and response
+          and response.choices
+          and response.choices[1]
+          and response.choices[1].message
+          and response.choices[1].message.content
+        if result.code == 0 and type(answer) == "string" and answer ~= "" then
+          callback(answer)
+        else
+          local issue = ok and response and response.error and response.error.message
+          callback(nil, issue or vim.trim(result.stderr or "HDT AI returned no answer"))
+        end
       end)
+    end)
   end)
 end
 
@@ -186,36 +198,44 @@ function M.select_model()
       vim.notify(host_error, vim.log.levels.ERROR)
       return
     end
-    vim.system({ "curl", "--silent", "--show-error", "--fail-with-body", "--max-time", "10",
-      base_url .. "/v1/models" }, { text = true }, function(result)
-      vim.schedule(function()
-        local ok, catalog = pcall(vim.json.decode, result.stdout or "")
-        if result.code ~= 0 or not ok or type(catalog) ~= "table" or type(catalog.data) ~= "table" then
-          vim.notify("Could not load HDT models: " .. vim.trim(result.stderr or "Invalid catalog"), vim.log.levels.ERROR)
-          return
-        end
-        local choices = {}
-        for _, entry in ipairs(catalog.data) do
-          if type(entry.id) == "string" then
-            choices[#choices + 1] = entry.id
+    vim.system(
+      { "curl", "--silent", "--show-error", "--fail-with-body", "--max-time", "10", base_url .. "/v1/models" },
+      { text = true },
+      function(result)
+        vim.schedule(function()
+          local ok, catalog = pcall(vim.json.decode, result.stdout or "")
+          if result.code ~= 0 or not ok or type(catalog) ~= "table" or type(catalog.data) ~= "table" then
+            vim.notify(
+              "Could not load HDT models: " .. vim.trim(result.stderr or "Invalid catalog"),
+              vim.log.levels.ERROR
+            )
+            return
           end
-        end
-        table.sort(choices)
-        vim.ui.select(choices, {
-          prompt = "HDT chat model",
-          format_item = function(id)
-            return (id == model and "● " or "  ") .. id
-          end,
-        }, function(choice)
-          if not choice then return end
-          model = choice
-          if valid_window(state.output_win) then
-            vim.wo[state.output_win].winbar = "  HDT AI  ·  " .. model .. " "
+          local choices = {}
+          for _, entry in ipairs(catalog.data) do
+            if type(entry.id) == "string" then
+              choices[#choices + 1] = entry.id
+            end
           end
-          vim.notify("HDT chat model: " .. model)
+          table.sort(choices)
+          vim.ui.select(choices, {
+            prompt = "HDT chat model",
+            format_item = function(id)
+              return (id == model and "● " or "  ") .. id
+            end,
+          }, function(choice)
+            if not choice then
+              return
+            end
+            model = choice
+            if valid_window(state.output_win) then
+              vim.wo[state.output_win].winbar = "  HDT AI  ·  " .. model .. " "
+            end
+            vim.notify("HDT chat model: " .. model)
+          end)
         end)
-      end)
-    end)
+      end
+    )
   end)
 end
 
@@ -224,8 +244,14 @@ local function context_for_question()
     local selection = state.selection
     state.selection = nil
     local label = selection.name .. ":" .. selection.first .. "-" .. selection.last
-    local text = string.format("Selected code from %s (lines %d-%d):\n```%s\n%s\n```",
-      selection.name, selection.first, selection.last, selection.filetype, selection.text)
+    local text = string.format(
+      "Selected code from %s (lines %d-%d):\n```%s\n%s\n```",
+      selection.name,
+      selection.first,
+      selection.last,
+      selection.filetype,
+      selection.text
+    )
     return text, label
   end
 
@@ -238,8 +264,7 @@ local function context_for_question()
         source = source:sub(1, 12000) .. "\n[truncated]"
       end
       local label = vim.fn.fnamemodify(name, ":t")
-      return string.format("Current file %s:\n```%s\n%s\n```", name,
-        vim.bo[state.source].filetype, source), label
+      return string.format("Current file %s:\n```%s\n%s\n```", name, vim.bo[state.source].filetype, source), label
     end
   end
 end
@@ -265,25 +290,30 @@ function M.send()
   state.pending_model = request_model
   render()
 
-  local messages = { {
-    role = "system",
-    content = "You are a patient coding tutor. Answer questions directly and clearly. Use short examples when useful.",
-  } }
+  local messages = {
+    {
+      role = "system",
+      content = "You are a patient coding tutor. Answer questions directly and clearly. Use short examples when useful.",
+    },
+  }
   vim.list_extend(messages, state.messages)
   table.insert(messages, { role = "user", content = content })
   hdt_request(messages, request_model, function(answer, err)
-      if generation ~= state.generation then
-        return
-      end
-      state.busy = false
-      state.pending_model = nil
-      table.insert(state.display, { role = "assistant", model = request_model,
-        content = answer or ("Error: " .. err) })
-      if answer then
-        table.insert(state.messages, { role = "user", content = content })
-        table.insert(state.messages, { role = "assistant", content = answer })
-      end
-      render()
+    if generation ~= state.generation then
+      return
+    end
+    state.busy = false
+    state.pending_model = nil
+    table.insert(state.display, {
+      role = "assistant",
+      model = request_model,
+      content = answer or ("Error: " .. err),
+    })
+    if answer then
+      table.insert(state.messages, { role = "user", content = content })
+      table.insert(state.messages, { role = "assistant", content = answer })
+    end
+    render()
   end)
 end
 
@@ -380,8 +410,12 @@ function M.open(selection)
     state.output_buf = chat_buffer("HeyDay AI Chat", "heyday_chat_output", false)
     state.input_buf = chat_buffer("HeyDay Chat Input", "heyday_chat_input", true)
     vim.keymap.set("n", "<C-g>q", M.close, { buffer = state.input_buf, desc = "Close AI chat" })
-    vim.keymap.set("i", "<C-g>q", "<C-\\><C-n><Cmd>lua require('heyday.chat').close()<CR>",
-      { buffer = state.input_buf, desc = "Close AI chat" })
+    vim.keymap.set(
+      "i",
+      "<C-g>q",
+      "<C-\\><C-n><Cmd>lua require('heyday.chat').close()<CR>",
+      { buffer = state.input_buf, desc = "Close AI chat" }
+    )
     vim.keymap.set("n", "q", M.close, { buffer = state.input_buf, desc = "Close AI chat" })
     vim.keymap.set({ "n", "i" }, "<CR>", M.send, { buffer = state.input_buf, desc = "Send AI question" })
     vim.keymap.set("n", "<C-j>", function()
@@ -402,14 +436,16 @@ function M.open(selection)
   vim.api.nvim_win_set_buf(state.output_win, state.output_buf)
   configure_window(state.output_win, " HDT AI  ·  " .. model)
   vim.wo[state.output_win].cursorline = true
-  vim.wo[state.output_win].winhighlight = "WinBar:HeydayChatTitle,WinBarNC:HeydayChatTitle,CursorLine:HeydayChatResponseCursor"
+  vim.wo[state.output_win].winhighlight =
+    "WinBar:HeydayChatTitle,WinBarNC:HeydayChatTitle,CursorLine:HeydayChatResponseCursor"
   vim.wo[state.output_win].winfixwidth = true
 
   vim.cmd("belowright 5split")
   state.input_win = vim.api.nvim_get_current_win()
   vim.api.nvim_win_set_buf(state.input_win, state.input_buf)
   configure_window(state.input_win, "Ask about your code")
-  vim.wo[state.input_win].winhighlight = "Normal:HeydayChatInput,NormalNC:HeydayChatInput,EndOfBuffer:HeydayChatInput,WinBar:HeydayChatTitle,WinBarNC:HeydayChatTitle"
+  vim.wo[state.input_win].winhighlight =
+    "Normal:HeydayChatInput,NormalNC:HeydayChatInput,EndOfBuffer:HeydayChatInput,WinBar:HeydayChatTitle,WinBarNC:HeydayChatTitle"
   vim.wo[state.input_win].winfixheight = true
   vim.wo[state.input_win].winfixwidth = true
   vim.wo[state.input_win].statusline = "  Enter: send    ·    Ctrl-G Q: close "

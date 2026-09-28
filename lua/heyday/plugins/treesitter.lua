@@ -1,66 +1,37 @@
 return {
   "nvim-treesitter/nvim-treesitter",
+  branch = "main",
   lazy = false,
   build = ":TSUpdate",
-  opts = {
-    install_dir = vim.fn.stdpath("data") .. "/site",
-  },
-  config = function(_, opts)
-    require("nvim-treesitter").setup(opts)
+  config = function()
     require("nvim-treesitter").install({
-      "json",
-      "javascript",
-      "typescript",
-      "tsx",
-      "yaml",
-      "html",
-      "css",
-      "prisma",
-      "markdown",
-      "markdown_inline",
-      "graphql",
       "bash",
-      "lua",
-      "vim",
+      "c",
+      "css",
       "dockerfile",
       "gitignore",
+      "go",
+      "gomod",
+      "html",
+      "javascript",
+      "json",
+      "lua",
+      "markdown",
+      "markdown_inline",
+      "python",
       "query",
+      "tsx",
+      "typescript",
+      "vim",
       "vimdoc",
-      "c",
-      "gdscript",
-      "godot_resource",
-      "gdshader",
+      "yaml",
     })
 
+    -- Highlight with treesitter wherever a parser exists for the filetype
     vim.api.nvim_create_autocmd("FileType", {
-      pattern = {
-        "javascript",
-        "typescript",
-        "tsx",
-        "javascriptreact",
-        "typescriptreact",
-        "json",
-        "yaml",
-        "html",
-        "css",
-        "prisma",
-        "markdown",
-        "markdown_inline",
-        "graphql",
-        "bash",
-        "lua",
-        "vim",
-        "dockerfile",
-        "gitignore",
-        "query",
-        "vimdoc",
-        "c",
-        "gdscript",
-        "godot_resource",
-        "gdshader",
-      },
-      callback = function()
-        vim.treesitter.start()
+      group = vim.api.nvim_create_augroup("heyday-treesitter", { clear = true }),
+      callback = function(args)
+        pcall(vim.treesitter.start, args.buf)
       end,
     })
   end,

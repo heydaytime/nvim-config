@@ -1,3 +1,0 @@
-return {
-  "ravitemer/mcphub.nvim",
-}
